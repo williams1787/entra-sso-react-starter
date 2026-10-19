@@ -1,0 +1,36 @@
+# Every pull request and push to main goes through the shared secure pipeline:
+# type-check, unit tests, secret scan, dependency scan, browser tests against the real
+# containers, image scan + SBOM. On main the images are pushed to GHCR and `release` is moved.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    uses: williams1787/secure-app-pipeline/.github/workflows/container-app.yml@v1
+    permissions:
+      contents: write
+      packages: write
+    with:
+      node-projects: web api
+      # Browser tests run against a mock-mode build: no Azure tenant needed in CI.
+      e2e-build-env: |
+        VITE_MOCK_MODE=true
+      # The real build gets its Entra settings from repository variables (identifiers, not
+      # secrets). Left unset, the image shows "sign-in is not configured" instead of a mock user.
+      build-env: |
+        VITE_APP_NAME=${{ vars.VITE_APP_NAME }}
+        VITE_ENTRA_TENANT_ID=${{ vars.VITE_ENTRA_TENANT_ID }}
+        VITE_ENTRA_CLIENT_ID=${{ vars.VITE_ENTRA_CLIENT_ID }}
+        VITE_ENTRA_REDIRECT_URI=${{ vars.VITE_ENTRA_REDIRECT_URI }}
+        VITE_API_SCOPE=${{ vars.VITE_API_SCOPE }}

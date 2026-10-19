@@ -1,0 +1,12 @@
+{
+  "name": "entra-sso-react-starter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser smoke tests for the web + API containers",
+  "scripts": {
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1"
+  }
+}

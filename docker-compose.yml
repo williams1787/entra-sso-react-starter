@@ -1,0 +1,59 @@
+# Local:   docker compose up --build        then open http://localhost:8080
+# CI:      the pipeline sets IMAGE_PREFIX (ghcr.io/<owner>/<repo>) and IMAGE_TAG (the commit),
+#          builds, scans, tests and pushes these images.
+# Server:  the deploy script sets IMAGE_TAG to the commit on the release branch and pulls it.
+
+x-hardening: &hardening
+  read_only: true           # the container can't change its own files
+  cap_drop: [ALL]           # no Linux capabilities
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp]
+  restart: unless-stopped
+
+services:
+  web:
+    <<: *hardening
+    image: ${IMAGE_PREFIX:-entra-sso-react-starter}-web:${IMAGE_TAG:-local}
+    build:
+      context: ./web
+      args:
+        VITE_APP_NAME: ${VITE_APP_NAME:-}
+        VITE_ENTRA_TENANT_ID: ${VITE_ENTRA_TENANT_ID:-}
+        VITE_ENTRA_CLIENT_ID: ${VITE_ENTRA_CLIENT_ID:-}
+        VITE_ENTRA_REDIRECT_URI: ${VITE_ENTRA_REDIRECT_URI:-}
+        VITE_API_SCOPE: ${VITE_API_SCOPE:-}
+        VITE_ENTRA_ADMIN_GROUP_ID: ${VITE_ENTRA_ADMIN_GROUP_ID:-}
+        VITE_ENTRA_STAFF_GROUP_ID: ${VITE_ENTRA_STAFF_GROUP_ID:-}
+        VITE_MOCK_MODE: ${VITE_MOCK_MODE:-false}
+        PKG_REFRESH: ${PKG_REFRESH:-}
+    # Localhost only: the reverse proxy on the host terminates TLS and forwards here.
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  api:
+    <<: *hardening
+    image: ${IMAGE_PREFIX:-entra-sso-react-starter}-api:${IMAGE_TAG:-local}
+    build:
+      context: ./api
+      args:
+        PKG_REFRESH: ${PKG_REFRESH:-}
+    environment:
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      ENTRA_API_AUDIENCE: ${ENTRA_API_AUDIENCE:-}
+      ENTRA_API_SCOPE: ${ENTRA_API_SCOPE:-access_as_user}
+    # No ports: only the web container can reach it, on the internal network.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
