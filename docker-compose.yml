@@ -16,6 +16,10 @@ services:
     image: ${IMAGE_PREFIX:-entra-sso-react-starter}-web:${IMAGE_TAG:-local}
     build:
       context: ./web
+      # Links the image to this repo in GitHub Container Registry, so CI's token may create and push it.
+      # GITHUB_REPOSITORY is set on every Actions runner; the default covers local builds.
+      labels:
+        org.opencontainers.image.source: https://github.com/${GITHUB_REPOSITORY:-williams1787/entra-sso-react-starter}
       args:
         VITE_APP_NAME: ${VITE_APP_NAME:-}
         VITE_ENTRA_TENANT_ID: ${VITE_ENTRA_TENANT_ID:-}
@@ -44,6 +48,10 @@ services:
     image: ${IMAGE_PREFIX:-entra-sso-react-starter}-api:${IMAGE_TAG:-local}
     build:
       context: ./api
+      # Links the image to this repo in GitHub Container Registry, so CI's token may create and push it.
+      # GITHUB_REPOSITORY is set on every Actions runner; the default covers local builds.
+      labels:
+        org.opencontainers.image.source: https://github.com/${GITHUB_REPOSITORY:-williams1787/entra-sso-react-starter}
       args:
         PKG_REFRESH: ${PKG_REFRESH:-}
     environment:
