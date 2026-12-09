@@ -1,6 +1,6 @@
 # Stage 1: build the static bundle. Entra settings are baked in by Vite, so they arrive as
 # build arguments (identifiers only, no secrets).
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
